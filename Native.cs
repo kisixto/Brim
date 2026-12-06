@@ -15,9 +15,10 @@ internal static class Native
     public const int WS_EX_TOOLWINDOW = 0x80;
     public const int WM_CLIPBOARDUPDATE = 0x031D;
 
-    [DllImport("user32.dll")] public static extern int GetWindowLong(IntPtr hWnd, int nIndex);
-    [DllImport("user32.dll")] public static extern int SetWindowLong(IntPtr hWnd, int nIndex, int dwNewLong);
+    [DllImport("user32.dll", EntryPoint = "GetWindowLongPtrW")] public static extern IntPtr GetWindowLongPtr(IntPtr hWnd, int nIndex);
+    [DllImport("user32.dll", EntryPoint = "SetWindowLongPtrW")] public static extern IntPtr SetWindowLongPtr(IntPtr hWnd, int nIndex, IntPtr dwNewLong);
     [DllImport("user32.dll")] public static extern bool AddClipboardFormatListener(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool RemoveClipboardFormatListener(IntPtr hwnd);
     [DllImport("user32.dll")] public static extern bool LockWorkStation();
     [DllImport("powrprof.dll")] public static extern bool SetSuspendState(bool hibernate, bool forceCritical, bool disableWakeEvent);
 
@@ -212,39 +213,46 @@ internal static class AudioVolume
         [return: MarshalAs(UnmanagedType.Bool)] bool GetMute();
     }
 
-    private static IAudioEndpointVolume? Endpoint()
+    private static T? WithEndpoint<T>(Func<IAudioEndpointVolume, T> action)
     {
+        IMMDeviceEnumerator? enumerator = null;
+        IMMDevice? device = null;
+        IAudioEndpointVolume? endpoint = null;
         try
         {
-            var enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
-            var device = enumerator.GetDefaultAudioEndpoint(0 /* render */, 1 /* multimedia */);
+            enumerator = (IMMDeviceEnumerator)new MMDeviceEnumerator();
+            device = enumerator.GetDefaultAudioEndpoint(0 /* render */, 1 /* multimedia */);
             var iid = typeof(IAudioEndpointVolume).GUID;
-            return (IAudioEndpointVolume)device.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero);
+            endpoint = (IAudioEndpointVolume)device.Activate(ref iid, 23 /* CLSCTX_ALL */, IntPtr.Zero);
+            return action(endpoint);
         }
-        catch { return null; }
-    }
-
-    public static (float Level, bool Muted)? Get()
-    {
-        try
+        catch { return default; }
+        finally
         {
-            var e = Endpoint();
-            return e is null ? null : (e.GetMasterVolumeLevelScalar(), e.GetMute());
+            if (endpoint != null) Marshal.ReleaseComObject(endpoint);
+            if (device != null) Marshal.ReleaseComObject(device);
+            if (enumerator != null) Marshal.ReleaseComObject(enumerator);
         }
-        catch { return null; }
     }
 
-    public static void SetLevel(float level)
-    {
-        var ctx = Guid.Empty;
-        try { Endpoint()?.SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), ref ctx); } catch { }
-    }
+    public static (float Level, bool Muted)? Get() =>
+        WithEndpoint<(float, bool)?>(e => (e.GetMasterVolumeLevelScalar(), e.GetMute()));
 
-    public static void SetMute(bool mute)
-    {
-        var ctx = Guid.Empty;
-        try { Endpoint()?.SetMute(mute, ref ctx); } catch { }
-    }
+    public static void SetLevel(float level) =>
+        WithEndpoint(e =>
+        {
+            var ctx = Guid.Empty;
+            e.SetMasterVolumeLevelScalar(Math.Clamp(level, 0f, 1f), ref ctx);
+            return true;
+        });
+
+    public static void SetMute(bool mute) =>
+        WithEndpoint(e =>
+        {
+            var ctx = Guid.Empty;
+            e.SetMute(mute, ref ctx);
+            return true;
+        });
 }
 
 // Built-in display brightness via WMI. Works on laptops; most external monitors return null.
@@ -255,8 +263,11 @@ internal static class Brightness
         try
         {
             using var searcher = new ManagementObjectSearcher("root\\WMI", "SELECT CurrentBrightness FROM WmiMonitorBrightness");
-            foreach (ManagementObject o in searcher.Get())
-                return Convert.ToInt32(o["CurrentBrightness"]);
+            using var results = searcher.Get();
+            foreach (ManagementObject o in results)
+            {
+                using (o) return Convert.ToInt32(o["CurrentBrightness"]);
+            }
         }
         catch { }
         return null;
@@ -267,10 +278,14 @@ internal static class Brightness
         try
         {
             using var cls = new ManagementClass("root\\WMI", "WmiMonitorBrightnessMethods", null);
-            foreach (ManagementObject o in cls.GetInstances())
+            using var instances = cls.GetInstances();
+            foreach (ManagementObject o in instances)
             {
-                o.InvokeMethod("WmiSetBrightness", new object[] { 1u, (byte)Math.Clamp(value, 0, 100) });
-                break;
+                using (o)
+                {
+                    o.InvokeMethod("WmiSetBrightness", new object[] { 1u, (byte)Math.Clamp(value, 0, 100) });
+                    break;
+                }
             }
         }
         catch { }

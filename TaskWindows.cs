@@ -41,6 +41,7 @@ internal static class TaskWindows
     [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
     [DllImport("dwmapi.dll")] private static extern int DwmGetWindowAttribute(IntPtr hwnd, int attribute, out int value, int size);
     [DllImport("user32.dll")] public static extern bool RegisterShellHookWindow(IntPtr hwnd);
+    [DllImport("user32.dll")] public static extern bool DeregisterShellHookWindow(IntPtr hwnd);
     [DllImport("user32.dll", CharSet = CharSet.Unicode)] public static extern int RegisterWindowMessage(string name);
 
     // Same rules the taskbar / Alt+Tab use: visible, titled, not a tool window, not owned by another

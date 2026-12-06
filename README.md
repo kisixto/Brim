@@ -9,13 +9,14 @@ Windows 화면 맨 위에 숨어 있는 작은 노치 패널이에요. 평소에
 | 탭 | 하는 일 |
 |---|---|
 | **Controls** | 지금 재생 중인 음악/영상(앨범 아트, 이전·재생·다음), 여러 앱에서 재생 중이면 골라서 조작, 볼륨, 노트북 밝기, 화면 캡처(전체 · 캡처 도구로 영역), 화면 녹화(MP4, 컴퓨터 소리 포함) |
-| **Today** | 날짜와 초 단위 시계, 할 일 목록 |
-| **Stats** | CPU, 메모리, 디스크, 배터리(또는 가동 시간) |
-| **Clipboard** | 최근 복사한 텍스트 30개. 클릭하면 다시 복사. 파일로 저장하지 않고, 비밀번호 관리자가 복사한 내용은 기록하지 않아요 |
-| **Apps** | 자주 쓰는 프로그램·폴더. 아일랜드에 파일을 끌어다 놓으면 추가 |
-| **Wallpaper** | 폴더의 사진을 골라 바로 배경화면으로 |
-| **Power** | 잠금, 절전, 재시작, 종료 (재시작·종료는 3초 안에 한 번 더 눌러야 실행) |
-| **Options** | Windows 시작 시 자동 실행, 언어(한국어/English), 펼치는 속도, 애니메이션 줄이기, 12/24시간제, 녹화 소리, 보이는 탭, 자동 업데이트 |
+| **Windows** | 작업 표시줄처럼 열린 창 목록 전환·최소화·닫기, 바탕 화면·작업 보기·빠른 설정·알림 바로가기 *(Options에서 켜기)* |
+| **Today** | 날짜와 초 단위 시계, 카운트다운 타이머(완료 시 알림), 할 일 목록 |
+| **Stats** | CPU, 메모리, 디스크, 배터리(또는 가동 시간), CPU·메모리 상위 5개 앱 |
+| **Clipboard** | 최근 복사한 텍스트 30개 · 이미지 10장. 클릭하면 다시 복사. 파일로 저장하지 않고, 비밀번호 관리자가 복사한 내용은 기록하지 않아요 |
+| **Apps** | 자주 쓰는 프로그램·폴더와 사용자 지정 그룹. 아일랜드에 파일을 끌어다 놓으면 추가 |
+| **Wallpaper** | 폴더의 사진을 골라 바로 배경화면으로(무작위 선택 지원) |
+| **Power** | 잠금, 절전, 재시작, 종료(재시작·종료는 3초 안에 한 번 더 눌러야 실행), 예약 종료·재시작·절전(1분 전 알림) |
+| **Options** | Windows 시작 시 자동 실행, 언어(한국어/English), 펼치는 속도, 애니메이션 줄이기, 전체 화면 앱에서 숨기기, 12/24시간제, 녹화 소리·캡처 시 Brim 숨기기, 보이는 탭, 자동 업데이트 |
 
 ## 설치
 
@@ -64,7 +65,7 @@ git push origin v1.1.1
 
 Brim is a small notch-style panel that lives at the top of your Windows screen. It stays out of the way as a thin line, and springs open when you move the mouse to the top-center of the screen.
 
-**Features**: now-playing media with controls (pick between apps when several are playing), volume and laptop brightness, screenshots (full screen, or a region via Snipping Tool) and screen recording to MP4 with system sound, a seconds clock and to-do list, CPU/memory/disk/battery stats, clipboard history (in memory only; password-manager copies are skipped), pinned apps (drag files onto the island), a wallpaper picker, power actions (restart/shut down need a second click within 3 seconds), and an Options tab (start with Windows, Korean/English, open speed, reduce motion, 12/24-hour clock, recording audio, visible tabs).
+**Features**: now-playing media with controls (pick between apps when several are playing), volume and laptop brightness, screenshots (full screen, or a region via Snipping Tool) and screen recording to MP4 with system sound, an optional Windows tab (taskbar-style window switcher and shortcuts), a seconds clock with countdown timer and to-do list, CPU/memory/disk/battery stats with top 5 apps, clipboard history for text and images (in memory only; password-manager copies are skipped), pinned apps with custom groups (drag files onto the island), a wallpaper picker with shuffle, power actions (restart/shut down need a second click within 3 seconds) with scheduled shutdown/restart/sleep, and an Options tab (start with Windows, Korean/English, open speed, reduce motion, hide over full-screen apps, 12/24-hour clock, recording audio and capture hiding, visible tabs).
 
 **Install**: from [the latest release](https://github.com/kisixto/Brim/releases/latest), either run **`Brim-win-Setup.exe`** (installs to `%LocalAppData%\Brim`, adds Start menu and desktop shortcuts, installs the .NET 8 and Visual C++ runtimes if missing; use `--installto "D:\Apps\Brim"` for another folder; uninstall from Settings → Apps), or unzip **`Brim-win-Portable.zip`** anywhere and run `Brim.exe` (needs the [.NET 8 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/8.0); you'll be prompted if it's missing). Turn on **Options → Start with Windows** to launch it at sign-in. Requires 64-bit Windows 10 2004 or later (Windows 11 recommended). Brim isn't code-signed yet, so Windows SmartScreen may warn on first launch: choose **More info → Run anyway**.
 

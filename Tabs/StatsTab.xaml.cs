@@ -61,7 +61,7 @@ public partial class StatsTab : UserControl
         if (focusKey != null)
         {
             tile.Root.Cursor = Cursors.Hand;
-            tile.Root.ToolTip = Loc.T("StatsPick");
+            tile.Root.SetResourceReference(FrameworkElement.ToolTipProperty, "L.StatsPick");
             tile.Root.MouseLeftButtonUp += (_, _) =>
             {
                 if (S.StatsFocus == focusKey) return;

@@ -33,6 +33,7 @@ public partial class ControlsTab : UserControl
             int value = _pendingBrightness;
             Task.Run(() => Brightness.Set(value));
         };
+        _recordTimer.Tick += (_, _) => RecordText.Text = _recordClock.Elapsed.ToString(@"m\:ss");
         Loaded += async (_, _) => await InitMediaAsync();
         IsVisibleChanged += (_, e) => { if ((bool)e.NewValue) RefreshLevels(); };
         Loc.Changed += () =>
@@ -49,9 +50,10 @@ public partial class ControlsTab : UserControl
 
     private Recorder? _recorder;
     private readonly Stopwatch _recordClock = new();
-    private DispatcherTimer? _recordTimer;
+    private readonly DispatcherTimer _recordTimer = new() { Interval = TimeSpan.FromMilliseconds(250) };
     private Action? _afterRecording;
     private string? _lastCapture;
+    private bool _muted;
 
     private static string CaptureFolder(Environment.SpecialFolder root, string name)
     {
@@ -169,8 +171,6 @@ public partial class ControlsTab : UserControl
     {
         RecordButton.IsEnabled = true;
         _recordClock.Restart();
-        _recordTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(250) };
-        _recordTimer.Tick += (_, _) => RecordText.Text = _recordClock.Elapsed.ToString(@"m\:ss");
         _recordTimer.Start();
 
         Anim.Brush(RecordButton, BackgroundProperty, RecordActive, 260);
@@ -182,7 +182,7 @@ public partial class ControlsTab : UserControl
 
     private void OnRecordingFinished(string? path, string? error)
     {
-        _recordTimer?.Stop();
+        _recordTimer.Stop();
         _recordClock.Reset();
         (_recorder as IDisposable)?.Dispose();
         _recorder = null;
@@ -234,17 +234,59 @@ public partial class ControlsTab : UserControl
         catch { }
     }
 
-    // The session the user picked from the pills. Without a pick, the panel follows whatever
-    // Windows considers current (usually the last thing that started playing).
-    private GlobalSystemMediaTransportControlsSession? _pinned;
+    // The session the user picked from the pills, identified by (AppId, occurrence index) so multiple
+    // sessions from the same app can be distinguished. Without a pick, follows Windows' current session.
+    private (string AppId, int Occurrence)? _pinned;
+    private int _sessionOccurrence;
+
+    private static int OccurrenceOf(IReadOnlyList<GlobalSystemMediaTransportControlsSession> sessions, int index)
+    {
+        var id = sessions[index].SourceAppUserModelId;
+        int occ = 0;
+        for (int i = 0; i < index; i++)
+            if (sessions[i].SourceAppUserModelId == id) occ++;
+        return occ;
+    }
+
+    private static GlobalSystemMediaTransportControlsSession? FindSession(
+        IReadOnlyList<GlobalSystemMediaTransportControlsSession> sessions, string appId, int occurrence)
+    {
+        int seen = 0;
+        foreach (var s in sessions)
+        {
+            if (s.SourceAppUserModelId == appId)
+            {
+                if (seen == occurrence) return s;
+                seen++;
+            }
+        }
+        return null;
+    }
 
     private void AttachSession()
     {
         var sessions = _manager?.GetSessions() ?? (IReadOnlyList<GlobalSystemMediaTransportControlsSession>)Array.Empty<GlobalSystemMediaTransportControlsSession>();
-        if (_pinned != null && !sessions.Any(s => SameSession(s, _pinned))) _pinned = null;
-        var target = _pinned != null ? sessions.First(s => SameSession(s, _pinned)) : _manager?.GetCurrentSession();
+        GlobalSystemMediaTransportControlsSession? target = null;
+        int targetOcc = 0;
+        if (_pinned is { } pin)
+        {
+            target = FindSession(sessions, pin.AppId, pin.Occurrence);
+            if (target != null) targetOcc = pin.Occurrence;
+            else _pinned = null;
+        }
+        if (target == null)
+        {
+            target = _manager?.GetCurrentSession();
+            if (target != null)
+            {
+                int idx = -1;
+                for (int i = 0; i < sessions.Count; i++)
+                    if (ReferenceEquals(sessions[i], target) || sessions[i].SourceAppUserModelId == target.SourceAppUserModelId) { idx = i; break; }
+                targetOcc = idx >= 0 ? OccurrenceOf(sessions, idx) : 0;
+            }
+        }
 
-        if (!SameSession(target, _session))
+        if (!SameSession(target, _session) || targetOcc != _sessionOccurrence)
         {
             if (_session != null)
             {
@@ -252,6 +294,7 @@ public partial class ControlsTab : UserControl
                 _session.PlaybackInfoChanged -= OnPlaybackInfoChanged;
             }
             _session = target;
+            _sessionOccurrence = targetOcc;
             if (_session != null)
             {
                 _session.MediaPropertiesChanged += OnMediaPropertiesChanged;
@@ -263,7 +306,7 @@ public partial class ControlsTab : UserControl
     }
 
     // Windows hands out a fresh wrapper object on every GetSessions()/GetCurrentSession() call, so
-    // compare by app ID. (Browsers report all their tabs as one session, so one ID = one session.)
+    // compare by app ID (paired with occurrence index when an app exposes multiple sessions).
     private static bool SameSession(GlobalSystemMediaTransportControlsSession? a, GlobalSystemMediaTransportControlsSession? b) =>
         ReferenceEquals(a, b) || (a != null && b != null && a.SourceAppUserModelId == b.SourceAppUserModelId);
 
@@ -277,9 +320,10 @@ public partial class ControlsTab : UserControl
         for (int i = 0; i < sessions.Count; i++)
         {
             var session = sessions[i];
+            int occ = OccurrenceOf(sessions, i);
             // Two tabs of the same browser get numbered so they can be told apart.
             var label = names.Count(n => n == names[i]) > 1 ? $"{names[i]} {names.Take(i + 1).Count(n => n == names[i])}" : names[i];
-            bool selected = SameSession(session, _session);
+            bool selected = SameSession(session, _session) && occ == _sessionOccurrence;
 
             var pill = new Button
             {
@@ -290,9 +334,10 @@ public partial class ControlsTab : UserControl
             };
             pill.Template = PillTemplate(selected);
             pill.Foreground = new SolidColorBrush(selected ? Colors.White : Color.FromRgb(0x8A, 0x8A, 0x8E));
+            var appId = session.SourceAppUserModelId;
             pill.Click += (_, _) =>
             {
-                _pinned = session;
+                _pinned = (appId, occ);
                 AttachSession();
             };
             _ = SetPillTooltipAsync(pill, session);
@@ -397,7 +442,7 @@ public partial class ControlsTab : UserControl
         {
             using var winStream = await reference.OpenReadAsync().AsTask();
             using var stream = winStream.AsStreamForRead();
-            var memory = new MemoryStream();
+            using var memory = new MemoryStream();
             await stream.CopyToAsync(memory);
             memory.Position = 0;
 
@@ -453,6 +498,7 @@ public partial class ControlsTab : UserControl
 
     private void UpdateVolumeUi(bool muted)
     {
+        _muted = muted;
         VolumeText.Text = ((int)VolumeSlider.Value).ToString();
         MuteButton.Content = muted ? "" : "";
         MuteButton.Foreground = muted ? new SolidColorBrush(Color.FromRgb(0xE5, 0x53, 0x4B)) : Brushes.White;
@@ -462,7 +508,7 @@ public partial class ControlsTab : UserControl
     {
         if (_syncing || VolumeText == null) return;
         AudioVolume.SetLevel((float)(e.NewValue / 100));
-        UpdateVolumeUi(AudioVolume.Get()?.Muted ?? false);
+        UpdateVolumeUi(_muted);
     }
 
     private void Mute_Click(object sender, RoutedEventArgs e)

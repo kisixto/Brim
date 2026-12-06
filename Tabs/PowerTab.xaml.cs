@@ -14,7 +14,7 @@ public partial class PowerTab : UserControl
     private static readonly Color Idle = Color.FromRgb(0x1C, 0x1C, 0x1E);
     private static readonly Color Armed = Color.FromRgb(0xB3, 0x26, 0x26);
 
-    private sealed record Danger(Button Button, TextBlock Icon, TextBlock Label, Border Bar, string Text);
+    private sealed record Danger(Button Button, TextBlock Icon, TextBlock Label, Border Bar, string TextKey);
 
     private readonly DispatcherTimer _confirmTimer = new() { Interval = TimeSpan.FromSeconds(ConfirmSeconds) };
     private readonly Danger _restart, _shutdown;
@@ -23,12 +23,18 @@ public partial class PowerTab : UserControl
     public PowerTab()
     {
         InitializeComponent();
-        _restart = new Danger(RestartButton, RestartIcon, RestartLabel, RestartBar, "Restart");
-        _shutdown = new Danger(ShutdownButton, ShutdownIcon, ShutdownLabel, ShutdownBar, "Shut down");
+        _restart = new Danger(RestartButton, RestartIcon, RestartLabel, RestartBar, "PowerRestart");
+        _shutdown = new Danger(ShutdownButton, ShutdownIcon, ShutdownLabel, ShutdownBar, "PowerShutdown");
         _confirmTimer.Tick += (_, _) => Disarm();
 
         _scheduleTimer.Tick += (_, _) => TickSchedule();
-        Loc.Changed += UpdateScheduleUi;
+        Loc.Changed += () =>
+        {
+            if (_armed != _restart) _restart.Label.Text = Loc.T(_restart.TextKey);
+            if (_armed != _shutdown) _shutdown.Label.Text = Loc.T(_shutdown.TextKey);
+            if (_armed != null) _armed.Label.Text = Loc.T("PowerAgain");
+            UpdateScheduleUi();
+        };
         Loaded += (_, _) => { if (!_restored) { _restored = true; RestoreSchedule(); } };
     }
 
@@ -86,7 +92,7 @@ public partial class PowerTab : UserControl
         _armed = null;
 
         Anim.Brush(d.Button, BackgroundProperty, Idle, 350);
-        Anim.SwapText(d.Label, d.Text);
+        Anim.SwapText(d.Label, Loc.T(d.TextKey));
         Anim.To(d.Bar, OpacityProperty, 0, 220);
     }
 
@@ -104,8 +110,7 @@ public partial class PowerTab : UserControl
     private static readonly TimeSpan WarnBefore = TimeSpan.FromMinutes(1);
 
     private readonly DispatcherTimer _scheduleTimer = new() { Interval = TimeSpan.FromSeconds(1) };
-    private bool _restored, _warned;
-    private string? _notice; // one-off message (e.g. missed schedule) shown in the status line
+    private bool _restored, _warned, _missedNotice;
 
     private static Settings S => Settings.Current;
     private MainWindow? Host => Window.GetWindow(this) as MainWindow;
@@ -150,7 +155,7 @@ public partial class PowerTab : UserControl
         S.ScheduledAt = at;
         S.Save();
         _warned = false;
-        _notice = null;
+        _missedNotice = false;
         _scheduleTimer.Start();
         ShowPicker(false);
         UpdateScheduleUi();
@@ -158,7 +163,7 @@ public partial class PowerTab : UserControl
 
     private void CancelSchedule_Click(object sender, RoutedEventArgs e)
     {
-        _notice = null;
+        _missedNotice = false;
         ClearSchedule();
     }
 
@@ -198,7 +203,7 @@ public partial class PowerTab : UserControl
     private void Missed()
     {
         ClearSchedule();
-        _notice = Loc.T("SchedMissed");
+        _missedNotice = true;
         UpdateScheduleUi();
     }
 
@@ -244,11 +249,11 @@ public partial class PowerTab : UserControl
             StatusText.Text = Loc.T("SchedStatus", clock, action, at);
             CancelButton.Visibility = Visibility.Visible;
         }
-        else if (_notice != null)
+        else if (_missedNotice)
         {
-            StatusText.Text = _notice;
+            StatusText.Text = Loc.T("SchedMissed");
             CancelButton.Visibility = Visibility.Collapsed;
         }
-        Status.Visibility = (Scheduled || _notice != null) && !pickerOpen ? Visibility.Visible : Visibility.Collapsed;
+        Status.Visibility = (Scheduled || _missedNotice) && !pickerOpen ? Visibility.Visible : Visibility.Collapsed;
     }
 }

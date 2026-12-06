@@ -11,14 +11,14 @@
             <Button Style="{StaticResource CardButton}" Click="Lock_Click">
                 <StackPanel>
                     <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" />
-                    <TextBlock Text="Lock" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource L.PowerLock}" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     <Border Height="2" Margin="0,6,0,0" />
                 </StackPanel>
             </Button>
             <Button Style="{StaticResource CardButton}" Click="Sleep_Click">
                 <StackPanel>
                     <TextBlock Text="&#xE708;" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" />
-                    <TextBlock Text="Sleep" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource L.PowerSleep}" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     <Border Height="2" Margin="0,6,0,0" />
                 </StackPanel>
             </Button>
@@ -30,7 +30,7 @@
                             <RotateTransform />
                         </TextBlock.RenderTransform>
                     </TextBlock>
-                    <TextBlock x:Name="RestartLabel" Text="Restart" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="RestartLabel" Text="{DynamicResource L.PowerRestart}" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     <!-- Countdown: shrinks over the 3 seconds the confirmation stays armed. -->
                     <Border x:Name="RestartBar" Height="2" Width="44" CornerRadius="1" Background="White" Opacity="0"
                             Margin="0,6,0,0" RenderTransformOrigin="0.5,0.5">
@@ -48,7 +48,7 @@
                             <RotateTransform />
                         </TextBlock.RenderTransform>
                     </TextBlock>
-                    <TextBlock x:Name="ShutdownLabel" Text="Shut down" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                    <TextBlock x:Name="ShutdownLabel" Text="{DynamicResource L.PowerShutdown}" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     <Border x:Name="ShutdownBar" Height="2" Width="44" CornerRadius="1" Background="White" Opacity="0"
                             Margin="0,6,0,0" RenderTransformOrigin="0.5,0.5">
                         <Border.RenderTransform>
@@ -60,7 +60,7 @@
             <Button x:Name="TimerButton" Style="{StaticResource CardButton}" Click="Timer_Click">
                 <StackPanel>
                     <TextBlock Text="&#xE823;" FontFamily="{StaticResource IconFont}" FontSize="18" HorizontalAlignment="Center" />
-                    <TextBlock Text="Timer" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
+                    <TextBlock Text="{DynamicResource L.PowerTimer}" FontSize="11" FontWeight="SemiBold" Margin="0,8,0,0" HorizontalAlignment="Center" />
                     <Border Height="2" Margin="0,6,0,0" />
                 </StackPanel>
             </Button>

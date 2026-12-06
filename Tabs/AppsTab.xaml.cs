@@ -15,6 +15,7 @@ namespace Brim.Tabs;
 public partial class AppsTab : UserControl
 {
     private static Settings S => Settings.Current;
+    private readonly Dictionary<string, (ImageSource? Icon, string Name)> _fileInfo = new(System.StringComparer.OrdinalIgnoreCase);
     private string? Selected => S.AppsGroup != null && S.AppGroups.Contains(S.AppsGroup) ? S.AppsGroup : null;
 
     public AppsTab()
@@ -91,7 +92,7 @@ public partial class AppsTab : UserControl
         return pill;
     }
 
-    // Inline name editor shown in the group bar: Enter saves, Esc or clicking away cancels.
+    // Inline name editor shown in the group bar: Enter or clicking away saves, Esc cancels.
     // `existing` null = create a new group.
     private void EditGroupName(string? existing)
     {
@@ -157,9 +158,16 @@ public partial class AppsTab : UserControl
 
     // ---------- tiles ----------
 
+    private (ImageSource? Icon, string Name) GetCachedFileInfo(string path)
+    {
+        if (!_fileInfo.TryGetValue(path, out var info))
+            _fileInfo[path] = info = Native.GetFileInfo(path);
+        return info;
+    }
+
     private Button MakeTile(string path)
     {
-        var (icon, name) = Native.GetFileInfo(path);
+        var (icon, name) = GetCachedFileInfo(path);
         var stack = new StackPanel();
         stack.Children.Add(new Image { Source = icon, Width = 32, Height = 32 });
         stack.Children.Add(new TextBlock
@@ -189,6 +197,7 @@ public partial class AppsTab : UserControl
         {
             S.Apps.Remove(path);
             S.AppGroupOf.Remove(path);
+            _fileInfo.Remove(path);
             S.Save();
             Rebuild();
         };

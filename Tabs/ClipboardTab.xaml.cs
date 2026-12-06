@@ -16,7 +16,7 @@ namespace Brim.Tabs;
 
 // One history entry: either text, or an image kept as compressed PNG plus a small thumbnail.
 // Key identifies duplicates (the text itself, or a hash of the image).
-public sealed record ClipItem(string Key, string Preview, string Time, string? Text, byte[]? Png, ImageSource? Thumb);
+public sealed record ClipItem(string Key, string Preview, string Time, string? Text, byte[]? Png, ImageSource? Thumb, int Width = 0, int Height = 0);
 
 // In-memory only: history is gone when Brim quits.
 public partial class ClipboardTab : UserControl
@@ -36,7 +36,12 @@ public partial class ClipboardTab : UserControl
         TextList.ItemsSource = _texts;
         ImageList.ItemsSource = _images;
         _statusTimer.Tick += (_, _) => { _statusTimer.Stop(); Status.SetResourceReference(TextBlock.TextProperty, "L.ClipHint"); };
-        Loc.Changed += UpdateView;
+        Loc.Changed += () =>
+        {
+            for (int i = 0; i < _images.Count; i++)
+                _images[i] = _images[i] with { Preview = Loc.T("ClipImage", _images[i].Width, _images[i].Height) };
+            UpdateView();
+        };
         UpdateView();
     }
 
@@ -73,7 +78,10 @@ public partial class ClipboardTab : UserControl
                 else if (Clipboard.ContainsImage()) image = Clipboard.GetImage();
                 else return;
             }
-            catch (COMException) { Thread.Sleep(30); } // clipboard is locked by another app
+            catch (COMException)
+            {
+                await Task.Delay(30); // clipboard is locked by another app
+            }
         }
 
         if (image != null)
@@ -116,7 +124,7 @@ public partial class ClipboardTab : UserControl
 
             var key = Convert.ToHexString(SHA1.HashData(png));
             var preview = Loc.T("ClipImage", frozen.PixelWidth, frozen.PixelHeight);
-            return new ClipItem(key, preview, Now(), null, png, thumb);
+            return new ClipItem(key, preview, Now(), null, png, thumb, frozen.PixelWidth, frozen.PixelHeight);
         }
         catch { return null; }
     }
@@ -142,10 +150,11 @@ public partial class ClipboardTab : UserControl
             _ownWriteAt = DateTime.Now;
             if (item.Png != null)
             {
+                using var stream = new MemoryStream(item.Png);
                 var bitmap = new BitmapImage();
                 bitmap.BeginInit();
                 bitmap.CacheOption = BitmapCacheOption.OnLoad;
-                bitmap.StreamSource = new MemoryStream(item.Png);
+                bitmap.StreamSource = stream;
                 bitmap.EndInit();
                 Clipboard.SetImage(bitmap);
             }

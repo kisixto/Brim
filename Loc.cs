@@ -13,6 +13,11 @@ internal static class Loc
     private static readonly Dictionary<string, (string Ko, string En)> Strings = new()
     {
         ["Quit"] = ("Brim 종료", "Quit Brim"),
+        ["PowerLock"] = ("잠금", "Lock"),
+        ["PowerSleep"] = ("절전", "Sleep"),
+        ["PowerRestart"] = ("재시작", "Restart"),
+        ["PowerShutdown"] = ("종료", "Shut down"),
+        ["PowerTimer"] = ("예약", "Timer"),
         ["PowerAgain"] = ("한 번 더", "Again"),
         ["SchedAction"] = ("동작", "Action"),
         ["SchedAfter"] = ("다음 시간 뒤에", "After"),

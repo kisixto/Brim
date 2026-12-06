@@ -12,6 +12,8 @@ public partial class App : Application
 {
     private Mutex? _single;
     private bool _sessionEnding;
+    private int _recentErrors;
+    private DateTime _errorWindowStart;
 
     protected override void OnStartup(StartupEventArgs e)
     {
@@ -20,8 +22,14 @@ public partial class App : Application
 
         // An error in one feature (a device going away, the clipboard locked, Windows shutting down
         // services at sign-out) must not take the whole app down with an "application error" box.
-        // It is written to %AppData%\Brim\crash.log and Brim keeps running.
-        DispatcherUnhandledException += (_, args) => { Log(args.Exception); args.Handled = true; };
+        // It is written to %AppData%\Brim\crash.log and Brim keeps running, unless errors repeat rapidly.
+        DispatcherUnhandledException += (_, args) =>
+        {
+            Log(args.Exception);
+            var now = DateTime.UtcNow;
+            if (now - _errorWindowStart > TimeSpan.FromSeconds(5)) { _errorWindowStart = now; _recentErrors = 0; }
+            args.Handled = ++_recentErrors < 10;
+        };
         TaskScheduler.UnobservedTaskException += (_, args) => { Log(args.Exception); args.SetObserved(); };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => Log(args.ExceptionObject as Exception);
 

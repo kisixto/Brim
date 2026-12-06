@@ -94,7 +94,8 @@ public partial class MainWindow : Window
         base.OnSourceInitialized(e);
         var hwnd = new WindowInteropHelper(this).Handle;
         // Tool window: hidden from Alt+Tab.
-        Native.SetWindowLong(hwnd, Native.GWL_EXSTYLE, Native.GetWindowLong(hwnd, Native.GWL_EXSTYLE) | Native.WS_EX_TOOLWINDOW);
+        var exStyle = Native.GetWindowLongPtr(hwnd, Native.GWL_EXSTYLE).ToInt64() | Native.WS_EX_TOOLWINDOW;
+        Native.SetWindowLongPtr(hwnd, Native.GWL_EXSTYLE, new IntPtr(exStyle));
         Native.AddClipboardFormatListener(hwnd);
         HwndSource.FromHwnd(hwnd)!.AddHook(WndProc);
         _hwnd = hwnd;
@@ -102,6 +103,19 @@ public partial class MainWindow : Window
         // Windows tells registered shell-hook windows when windows open, close, activate or flash.
         _shellHookMessage = TaskWindows.RegisterWindowMessage("SHELLHOOK");
         TaskWindows.RegisterShellHookWindow(hwnd);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        _fullscreenCheck.Stop();
+        _expandTimer.Stop();
+        _collapseTimer.Stop();
+        if (_hwnd != IntPtr.Zero)
+        {
+            Native.RemoveClipboardFormatListener(_hwnd);
+            TaskWindows.DeregisterShellHookWindow(_hwnd);
+        }
+        base.OnClosed(e);
     }
 
     private int _shellHookMessage;
@@ -443,14 +457,14 @@ public partial class MainWindow : Window
 
     private void Body_DragEnter(object sender, DragEventArgs e)
     {
-        if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
+        if (!e.Data.GetDataPresent(DataFormats.FileDrop) || !IsTabEnabled("Apps")) return;
         Expand();
         Select(Array.FindIndex(_tabs, t => t.Page == AppsPage));
     }
 
     private void Body_DragOver(object sender, DragEventArgs e)
     {
-        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) ? DragDropEffects.Link : DragDropEffects.None;
+        e.Effects = e.Data.GetDataPresent(DataFormats.FileDrop) && IsTabEnabled("Apps") ? DragDropEffects.Link : DragDropEffects.None;
         e.Handled = true;
     }
 
@@ -459,7 +473,7 @@ public partial class MainWindow : Window
     private void Body_Drop(object sender, DragEventArgs e)
     {
         _collapseTimer.Stop();
-        if (e.Data.GetData(DataFormats.FileDrop) is string[] files)
+        if (IsTabEnabled("Apps") && e.Data.GetData(DataFormats.FileDrop) is string[] files)
             AppsPage.AddFiles(files);
     }
 

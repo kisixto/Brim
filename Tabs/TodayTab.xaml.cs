@@ -117,11 +117,12 @@ public partial class TodayTab : UserControl
     {
         if (_state == TimerState.Done)
         {
-            // Three short chimes, one a second, then stay red until dismissed.
+            // Three short chimes, one a second, then stop ticking and stay red until dismissed.
             if (_beeps > 0 && DateTime.Now >= _endsAt.AddSeconds(3 - _beeps))
             {
                 _beeps--;
                 System.Media.SystemSounds.Exclamation.Play();
+                if (_beeps == 0) _timerTick.Stop();
             }
             return;
         }
